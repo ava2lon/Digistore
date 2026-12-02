@@ -4,7 +4,8 @@
 
 Bank transfer and OPay are configured in the n8n `digital_storefront_config` table. Both currently settle to the same OPay receiving account. The account details are stored in n8n configuration and returned to the storefront by WF98; they are deliberately not duplicated in this repository.
 
-- Supported currency: NGN.
+- Supported currencies are configuration-driven; a method is exposed only when its currency is explicitly configured and valid.
+- Current configured receiving methods: NGN only (Bank transfer and OPay). USD checkout remains unavailable until a USD-capable method is configured.
 - Methods: `bank_transfer`, `opay`.
 - Verification: manual reconciliation only.
 - No payment method marks an order paid when selected.
@@ -37,7 +38,7 @@ Required JSON body:
 }
 ```
 
-The client must not submit or control the price. WF99 reads the authoritative product row and accepts only products that are approved, QA-passed, published, have a private storage asset and non-empty file manifest, have a positive integer `price_minor`, and are priced in NGN.
+The client must not submit or control the price. WF99 reads the authoritative product row and accepts only products that are approved, QA-passed, published, have a private storage asset and non-empty file manifest, have a positive integer `price_minor`, and use a valid ISO currency code. It then requires an enabled payment method whose configured currency exactly matches the product currency. Amounts are stored in minor units (USD cents or NGN kobo).
 
 A successful response creates an order in `awaiting_manual_payment` and delivery state `blocked_payment_unverified`. It returns the order reference and payment instructions. The same UUID idempotency key must be reused when retrying the same checkout request.
 
@@ -56,13 +57,13 @@ The checkout API fails closed with HTTP 503 while either environment variable is
 
 ## Manual payment verification
 
-WF100 is a Manual Trigger workflow and is not a public endpoint.
+WF100 is a Manual Trigger workflow and is not a public endpoint. It supports USD and NGN order reconciliation; the entered currency and amount must exactly match the stored order.
 
 1. Open `Enter Verification Details` and replace the placeholders:
    - `order_id`: order reference shown at checkout.
    - `provider_reference`: transaction reference from the actual bank/OPay transaction record.
-   - `confirmed_amount_minor`: exact amount in kobo (NGN × 100).
-   - `currency`: `NGN`.
+   - `confirmed_amount_minor`: exact amount in minor units (USD × 100 cents; NGN × 100 kobo).
+   - `currency`: the order's actual currency (`USD` or `NGN`).
    - `provider`: `opay` or `bank_transfer`, matching the order's payment attempt.
    - `decision`: `confirm`.
    - `verified_by`: operator identity.
@@ -76,6 +77,7 @@ WF100 changes the order to `verified_paid` and delivery state to `pending`. It d
 ## Current limitations
 
 - There are currently no saleable products. Existing products are drafts, have incomplete assets/QA, or are test fixtures. Checkout correctly rejects them.
+- Current Bank Transfer and OPay instructions are configured for NGN only. Currency-aware checkout will not display those methods for a USD product. Do not add USD to those configuration rows unless the receiving account/provider is verified to accept USD.
 - WF99 has not been published because the dedicated Header Auth credential has not yet been created and assigned.
 - WF100's placeholder-input negative test passed by stopping before any database read or write. A positive reconciliation test requires a real order and a real, independently verified transfer.
 - Payment verification is manual; there is no OPay/bank transaction API integration.
