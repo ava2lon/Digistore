@@ -48,11 +48,15 @@ export default function CheckoutForm({ productId }: { productId: string }) {
     ])
       .then(([catalog, paymentConfig]) => {
         if (cancelled) return;
-        setProduct(catalog.products?.find((item: Product) => item.product_id === productId) || null);
+        const selectedProduct = catalog.products?.find((item: Product) => item.product_id === productId) || null;
+        setProduct(selectedProduct);
         const available = Array.isArray(paymentConfig.methods) ? paymentConfig.methods : [];
-        setMethods(available);
-        if (available.length && !available.some((item: PaymentMethod) => item.method === method)) {
-          setMethod(available[0].method);
+        const compatible = selectedProduct
+          ? available.filter((item: PaymentMethod) => item.currency === selectedProduct.currency)
+          : [];
+        setMethods(compatible);
+        if (compatible.length && !compatible.some((item: PaymentMethod) => item.method === method)) {
+          setMethod(compatible[0].method);
         }
       })
       .catch(() => {
@@ -129,9 +133,7 @@ export default function CheckoutForm({ productId }: { productId: string }) {
 
             <div>
               <strong style={{ fontSize: 13 }}>Choose payment method</strong>
-              {product.currency !== "NGN" ? (
-                <p className="muted" style={{ fontSize: 13 }}>Bank transfer and OPay checkout currently support NGN-priced products only.</p>
-              ) : methods.length ? (
+              {methods.length ? (
                 <div style={{ display: "grid", gap: 9, marginTop: 10 }}>
                   {methods.map((item) => (
                     <label key={item.method} className="card" style={{ padding: 14, display: "flex", gap: 10, alignItems: "center" }}>
@@ -141,11 +143,13 @@ export default function CheckoutForm({ productId }: { productId: string }) {
                   ))}
                 </div>
               ) : (
-                <p className="muted" style={{ fontSize: 13 }}>Payment options are not available at the moment.</p>
+                <p className="muted" style={{ fontSize: 13 }}>
+                  No payment method is configured for {product.currency}. Checkout is paused until a provider that accepts this currency is connected.
+                </p>
               )}
             </div>
 
-            <button className="btn" disabled={busy || !methods.length || product.currency !== "NGN"}>
+            <button className="btn" disabled={busy || !methods.length}>
               {busy ? "Creating order…" : "Place order"}
             </button>
             {message && <p role="status" style={{ background: "#f0f3ee", padding: 14, fontSize: 13 }}>{message}</p>}
