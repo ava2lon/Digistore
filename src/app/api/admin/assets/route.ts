@@ -8,7 +8,7 @@ export const maxDuration = 30;
 const PRODUCT_ID = "n8n-starter-pack-v1";
 const VERSION = "1";
 const MAX_FILE_BYTES = 1_000_000;
-const ASSETS: Record<string, { contentType: string; kind: "json" | "pdf" | "markdown" }> = {
+const ASSETS: Record<string, { contentType: string; kind: "json" | "pdf" | "markdown" | "zip" }> = {
   "01-webhook-lead-intake.json": { contentType: "application/json", kind: "json" },
   "02-customer-support-triage.json": { contentType: "application/json", kind: "json" },
   "03-human-approval-request.json": { contentType: "application/json", kind: "json" },
@@ -17,6 +17,7 @@ const ASSETS: Record<string, { contentType: string; kind: "json" | "pdf" | "mark
   "starter-guide.pdf": { contentType: "application/pdf", kind: "pdf" },
   "README.md": { contentType: "text/markdown; charset=utf-8", kind: "markdown" },
   "ASSET-MANIFEST.json": { contentType: "application/json", kind: "json" },
+  "starter-pack.zip": { contentType: "application/zip", kind: "zip" },
 };
 
 function authorized(request: NextRequest): boolean {
@@ -64,6 +65,8 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ ok: false, error: "Workflow JSON must contain nodes and connections" }, { status: 422 });
         }
       }
+    } else if (spec.kind === "zip" && bytes.subarray(0, 4).toString("hex") !== "504b0304") {
+      return NextResponse.json({ ok: false, error: "ZIP signature check failed" }, { status: 422 });
     } else if (spec.kind === "pdf" && bytes.subarray(0, 5).toString("ascii") !== "%PDF-") {
       return NextResponse.json({ ok: false, error: "PDF signature check failed" }, { status: 422 });
     } else if (spec.kind === "markdown" && bytes.toString("utf8").trim().length < 100) {
